@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutGrid, KanbanSquare, MessageCircle, Bot, Users, Contact, LogOut, ArrowRight, Sparkles, type LucideIcon } from 'lucide-react';
+import { LayoutGrid, KanbanSquare, MessageCircle, Bot, Users, Contact, LogOut, ArrowRight, Sparkles, CalendarClock, type LucideIcon } from 'lucide-react';
 import { useAuth } from './auth';
 import { supabase } from './lib/supabase';
 import Login from './pages/Login';
@@ -11,6 +11,7 @@ import Funil from './pages/Funil';
 import Conversas from './pages/Conversas';
 import Agente from './pages/Agente';
 import Usuarios from './pages/Usuarios';
+import Acompanhar from './pages/Acompanhar';
 import Clientes from './pages/Clientes';
 import Assistente from './pages/Assistente';
 import { Marca, iniciais } from './components/ui';
@@ -26,7 +27,7 @@ function usePropostasAbertas() {
   return data || 0;
 }
 
-// No celular a barra aceita até 6 itens: Áudios e WhatsApp ficam dentro de Agente; o Assistente fica no topo.
+// No celular a barra aceita até 6 itens: Áudios e WhatsApp ficam dentro de Agente; o Assistente fica no topo e Usuários no menu da conta.
 function useItens(): Item[] {
   const { admin } = useAuth();
   const abertas = usePropostasAbertas();
@@ -35,11 +36,12 @@ function useItens(): Item[] {
     ...(admin ? [{ to: '/', rotulo: 'Visão geral', curto: 'Início', icone: LayoutGrid }] : []),
     { to: '/funil', rotulo: 'Funil', curto: 'Funil', icone: KanbanSquare },
     { to: '/conversas', rotulo: 'Conversas', curto: 'Conversas', icone: MessageCircle, badge: Number(resumo?.nao_lidas || 0) },
+    { to: '/acompanhar', rotulo: 'Acompanhar', curto: 'Acomp.', icone: CalendarClock },
     // MÓDULOS: itens de menu de módulos entram aqui (ver references/modulos.md)
     ...(admin ? [{ to: '/clientes', rotulo: 'Clientes atuais', curto: 'Clientes', icone: Contact }] : []),
     { to: '/agente', rotulo: 'Agente', curto: 'Agente', icone: Bot },
     ...(admin ? [{ to: '/assistente', rotulo: 'Assistente', curto: 'Clara', icone: Sparkles, badge: abertas, soComputador: true }] : []),
-    ...(admin ? [{ to: '/usuarios', rotulo: 'Usuários', curto: 'Usuários', icone: Users }] : []),
+    ...(admin ? [{ to: '/usuarios', rotulo: 'Usuários', curto: 'Usuários', icone: Users, soComputador: true }] : []),
   ];
 }
 
@@ -154,6 +156,7 @@ function TopoCelular() {
       {aberto && (
         <div className="absolute right-4 top-14 z-50 w-56 rounded-2xl bg-white p-2 shadow-painel ring-1 ring-linha">
           <div className="truncate px-2 py-1.5 text-sm font-bold">{usuario?.nome || usuario?.email}</div>
+          {admin && <NavLink to="/usuarios" onClick={() => setAberto(false)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold hover:bg-papel"><Users className="h-4 w-4" />Usuários</NavLink>}
           <button onClick={sair} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold hover:bg-papel"><LogOut className="h-4 w-4" />Sair</button>
         </div>
       )}
@@ -198,6 +201,7 @@ export default function App() {
             <Route path="/" element={admin ? <VisaoGeral /> : <Navigate to="/funil" replace />} />
             <Route path="/funil" element={<Funil />} />
             <Route path="/conversas" element={<Conversas />} />
+            <Route path="/acompanhar" element={<Acompanhar />} />
             <Route path="/agente" element={<Agente />} />
             {admin && <Route path="/usuarios" element={<Usuarios />} />}
             {/* MÓDULOS: rotas de módulos entram aqui, com o papel que pode ver */}

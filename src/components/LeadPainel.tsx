@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { X, Bot, BotOff, MessageCircle, FileCheck2, ExternalLink, ArrowDownCircle, BadgeDollarSign } from 'lucide-react';
+import { X, Bot, BotOff, MessageCircle, FileCheck2, ExternalLink, ArrowDownCircle, BadgeDollarSign, CalendarClock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Lead } from '../lib/tipos';
-import { COLUNAS, ETAPAS, EQUIPE, OPCOES, rotOpcao, simNao } from '../lib/tipos';
-import { brl, dataHora, dinheiroParaBanco, dinheiroParaTela, tel } from '../lib/format';
+import { COLUNAS, ETAPAS, EQUIPE, OPCOES, rotOpcao, simNao, valorAConfirmar } from '../lib/tipos';
+import { brl, dataCurta, dataHora, dinheiroParaBanco, dinheiroParaTela, tel } from '../lib/format';
 import { textoStatus } from './ui';
 import ChatPanel from './ChatPanel';
 
@@ -69,6 +69,8 @@ export default function LeadPainel({ telefone, onFechar, embutido = false }: { t
   const [orig, setOrig] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState('');
+  const [acompanhando, setAcompanhando] = useState<{ em: string; nota: string } | null>(null);
+  const [msgAc, setMsgAc] = useState('');
   const sujo = Object.keys(form).some((k) => form[k] !== orig[k]);
   useEffect(() => {
     if (!lead) return;
@@ -90,6 +92,13 @@ export default function LeadPainel({ telefone, onFechar, embutido = false }: { t
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['lead', telefone] }); qc.invalidateQueries({ queryKey: ['leads'] }); qc.invalidateQueries({ queryKey: ['resumo'] }); };
   async function ia(ligar: boolean) { await supabase.rpc('crm_ia', { p_telefone: telefone, p_ligar: ligar }); atualizar(); }
   async function mover(col: string) { await supabase.rpc('crm_lead_mover', { p_telefone: telefone, p_status_crm: col }); atualizar(); }
+  async function acompanhar(ligar: boolean) {
+    setMsgAc('');
+    const { data, error } = await supabase.rpc('crm_acompanhar', { p_telefone: telefone, p_ligar: ligar,
+      p_em: ligar ? acompanhando?.em || null : null, p_nota: ligar ? acompanhando?.nota.trim() || null : null });
+    if (error || (data as any)?.status !== 'ok') { setMsgAc('Não salvou. Confira a conexão e tente de novo.'); return; }
+    setAcompanhando(null); atualizar();
+  }
   async function salvar() {
     setSalvando(true); setMsg('');
     // só os campos alterados (não sobrescreve o que a IA gravou nos outros)
@@ -147,8 +156,10 @@ export default function LeadPainel({ telefone, onFechar, embutido = false }: { t
           <span className="chip bg-papel text-noite-600">{ETAPAS[lead.etapa_atual] || lead.etapa_atual}</span>
           <span className="chip bg-papel text-noite-600">{rotOpcao('status_lead', lead.status_lead)}</span>
           {lead.valor_pago != null && <span className="chip bg-sol-100 text-sol-700"><BadgeDollarSign className="h-3 w-3" />Pago {brl(lead.valor_pago)}</span>}
+          {valorAConfirmar(lead) && <span className="chip bg-sol-100 text-sol-700">Valor a confirmar</span>}
           {lead.prioridade === 'baixa' && <span className="chip bg-papel text-apagado"><ArrowDownCircle className="h-3 w-3" />Prioridade baixa</span>}
           {lead.prioridade === 'alta' && <span className="chip bg-petroleo-100 text-petroleo-700">Valor alto</span>}
+          {!lead.contrato_recebido && lead.contrato_folhas > 0 && <span className="chip bg-papel text-noite-600">Contrato incompleto ({lead.contrato_folhas} {lead.contrato_folhas === 1 ? 'folha' : 'folhas'})</span>}
           {lead.contrato_recebido && <span className="chip bg-menta-100 text-menta-700"><FileCheck2 className="h-3 w-3" />Contrato recebido</span>}
           {lead.pausar_ia ? <span className="chip bg-[#FFF1D6] text-[#7A4F00]"><BotOff className="h-3 w-3" />IA pausada</span>
             : <span className="chip bg-menta-100 text-menta-700"><Bot className="h-3 w-3" />IA ativa</span>}
@@ -161,7 +172,26 @@ export default function LeadPainel({ telefone, onFechar, embutido = false }: { t
           <select className="campo !w-auto" aria-label="Coluna do funil" value={lead.status_crm} onChange={(e) => mover(e.target.value)}>
             {COLUNAS.map((c) => <option key={c.id} value={c.id}>{c.titulo}</option>)}
           </select>
+          <button className="btn-sec" aria-expanded={!!acompanhando} onClick={() => setAcompanhando(acompanhando ? null : { em: lead.acompanhar_em || '', nota: lead.acompanhar_nota || '' })}>
+            <CalendarClock className="h-4 w-4" />{lead.acompanhar ? 'Em acompanhamento' : 'Acompanhar'}</button>
         </div>
+        {lead.acompanhar && !acompanhando && (lead.acompanhar_em || lead.acompanhar_nota) && (
+          <div className="mt-2 rounded-xl bg-petroleo-100 px-3 py-2 text-sm text-petroleo-700">
+            {lead.acompanhar_em && <b>Retomar em {dataCurta(lead.acompanhar_em)}. </b>}{lead.acompanhar_nota}
+          </div>)}
+        {acompanhando && (
+          <div className="mt-2 space-y-2 rounded-xl bg-papel p-3">
+            <div><label className="rotulo" htmlFor="ac-em">Retomar em (opcional)</label>
+              <input id="ac-em" type="date" className="campo" value={acompanhando.em} onChange={(e) => setAcompanhando({ ...acompanhando, em: e.target.value })} /></div>
+            <div><label className="rotulo" htmlFor="ac-nota">Anotação</label>
+              <textarea id="ac-nota" className="campo" rows={2} maxLength={500} placeholder="Ex.: falar com o marido depois do recesso" value={acompanhando.nota} onChange={(e) => setAcompanhando({ ...acompanhando, nota: e.target.value })} /></div>
+            <div className="text-xs text-apagado">Na data, o lead entra na lista das 8h10 no WhatsApp. A IA não manda retorno automático para ele.</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn-primario" onClick={() => acompanhar(true)}>Salvar</button>
+              {lead.acompanhar && <button className="btn-sec" onClick={() => acompanhar(false)}>Parar de acompanhar</button>}
+              <span className="text-sm text-alerta" role="status">{msgAc}</span>
+            </div>
+          </div>)}
         <div className="mt-3 flex gap-1.5">
           <button aria-pressed={aba === 'conversa'} className={aba === 'conversa' ? 'aba-on' : 'aba-off !bg-papel'} onClick={() => setAba('conversa')}><MessageCircle className="h-3.5 w-3.5" />Conversa</button>
           <button aria-pressed={aba === 'dados'} className={aba === 'dados' ? 'aba-on' : 'aba-off !bg-papel'} onClick={() => setAba('dados')}>Dados do caso</button>
@@ -196,6 +226,7 @@ export default function LeadPainel({ telefone, onFechar, embutido = false }: { t
                       {d?.data_contrato != null && <Info rotulo="Data do contrato" valor={String(d.data_contrato)} />}
                       {d?.valor_contrato != null && <Info rotulo="Valor do contrato" valor={brl(Number(d.valor_contrato))} />}
                       {d?.valor_total_pago != null && <Info rotulo="Total pago (lido)" valor={brl(Number(d.valor_total_pago))} />}
+                      {d?.valor_comprovante != null && <Info rotulo="Valor do comprovante" valor={brl(Number(d.valor_comprovante))} />}
                       {d?.alienacao != null && <Info rotulo="Alienação fiduciária" valor={d.alienacao === 'consta' ? 'Consta' : d.alienacao === 'nao_consta' ? 'Não consta' : String(d.alienacao)} />}
                     </div>
                   </div>

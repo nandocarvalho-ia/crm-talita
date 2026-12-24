@@ -30,6 +30,11 @@ export function rotuloDia(iso: string) {
   return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+/** Data sem hora ("2026-12-28") → "28/12/2026", sem mudar de dia pelo fuso. */
+export const dataCurta = (d?: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
+/** Hoje no fuso de quem usa, no formato do banco ("2026-12-28"). */
+export const hojeIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
+
 export const primeiroNome = (n?: string | null) => (n || '').trim().split(/\s+/)[0] || '';
 
 /** Valor digitado em reais → texto que o banco lê como número ("38.500" → "38500", "38.500,50" → "38500.50").

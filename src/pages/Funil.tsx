@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { Search, BotOff, MapPin, FileCheck2, BadgeDollarSign, ArrowDownCircle } from 'lucide-react';
+import { Search, BotOff, MapPin, FileCheck2, BadgeDollarSign, ArrowDownCircle, CalendarClock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Lead } from '../lib/tipos';
-import { COLUNAS, ETAPAS, EQUIPE } from '../lib/tipos';
-import { brl, relativo, tel } from '../lib/format';
+import { COLUNAS, ETAPAS, EQUIPE, valorAConfirmar } from '../lib/tipos';
+import { brl, dataCurta, relativo, tel } from '../lib/format';
 import LeadPainel from '../components/LeadPainel';
 import { Cabecalho, Erro, Gaveta } from '../components/ui';
 
@@ -54,6 +54,9 @@ function Card({ l, onAbrir }: { l: Lead; onAbrir: () => void }) {
       <div className="mt-2 flex flex-wrap gap-1">
         <span className="chip bg-papel text-noite-600">{ETAPAS[l.etapa_atual] || l.etapa_atual}</span>
         {l.valor_pago != null && <span className="chip bg-sol-100 text-sol-700"><BadgeDollarSign className="h-3 w-3" />{brl(l.valor_pago)}</span>}
+        {valorAConfirmar(l) && <span className="chip bg-sol-100 text-sol-700">Valor a confirmar</span>}
+        {l.acompanhar && <span className="chip bg-petroleo-100 text-petroleo-700"><CalendarClock className="h-3 w-3" />{l.acompanhar_em ? dataCurta(l.acompanhar_em).slice(0, 5) : 'Acompanhar'}</span>}
+        {!l.contrato_recebido && l.contrato_folhas > 0 && <span className="chip bg-papel text-noite-600">Contrato incompleto</span>}
         {l.contrato_recebido && <span className="chip bg-menta-100 text-menta-700"><FileCheck2 className="h-3 w-3" />Contrato</span>}
         {l.prioridade === 'baixa' && <span className="chip bg-papel text-apagado"><ArrowDownCircle className="h-3 w-3" />Prioridade baixa</span>}
         {l.cidade && <span className="chip bg-papel text-noite-600"><MapPin className="h-3 w-3" />{l.cidade.split(' - ')[0]}</span>}

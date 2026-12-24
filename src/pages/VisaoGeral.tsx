@@ -137,7 +137,7 @@ const ORIGEM_ICONE: Record<string, { icone: LucideIcon; fundo: string; cor: stri
 };
 
 const SITUACAO: Record<string, { cls: string; txt: (a: Atencao) => string }> = {
-  equipe: { cls: 'bg-[#FFF1D6] text-[#7A4F00]', txt: (a) => `Esperando resposta há ${ha(a.desde)}` },
+  equipe: { cls: 'bg-[#FFF1D6] text-[#7A4F00]', txt: (a) => `Esperando há ${ha(a.desde)}` },
   ia_sem_resposta: { cls: 'bg-alerta-100 text-[#93321C]', txt: (a) => `IA sem responder há ${ha(a.desde)}` },
   consultor_sem_retorno: { cls: 'bg-alerta-100 text-[#93321C]', txt: (a) => `Sem retorno da ${EQUIPE} há ${ha(a.desde)}` },
   retorno_hoje: { cls: 'bg-petroleo-100 text-petroleo-700', txt: (a) => `Retorno hoje ${a.desde ? new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}` },
@@ -166,6 +166,14 @@ export default function VisaoGeral() {
   const qc = useQueryClient();
   const [dias, setDias] = useState(30);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [todas, setTodas] = useState(false);
+  const [erroResolver, setErroResolver] = useState(false);
+  async function resolver(telefone: string) {
+    setErroResolver(false);
+    const { data: r, error: e } = await supabase.rpc('crm_atencao_resolver', { p_telefone: telefone });
+    if (e || (r as any)?.status !== 'ok') setErroResolver(true);
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  }
   // mesmo cache do cartão "Agente no ar" do menu (App.tsx): o chip mostra WhatsApp desconectado também
   const { data: statusAgente } = useQuery({ queryKey: ['status-agente'], queryFn: async () => (await supabase.rpc('crm_status_agente')).data as any, refetchInterval: 60_000 });
   const { data: d, isLoading, error } = useQuery({
@@ -339,21 +347,28 @@ export default function VisaoGeral() {
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
           <section aria-label="Pedem sua atenção" className="cartao flex flex-col p-5">
-            <h2 className="mb-2 text-[15px] font-bold">Pedem sua atenção</h2>
+            <h2 className="text-[15px] font-bold">Pedem sua atenção{d.atencao.length > 0 && <span className="numero ml-1.5 text-apagado">{fmt(d.atencao.length)}</span>}</h2>
+            <div className="mb-2 text-xs text-apagado">Mais recentes primeiro. O lead resolvido volta se escrever de novo.</div>
+            {erroResolver && <div role="alert" className="mb-2 text-xs text-alerta">Não consegui marcar como resolvido. Tente de novo.</div>}
             {!d.atencao.length && <div className="py-6 text-center text-sm text-apagado">Nada pendente agora.</div>}
-            {d.atencao.map((l) => {
+            {(todas ? d.atencao : d.atencao.slice(0, 8)).map((l) => {
               const s = SITUACAO[l.tipo];
               return (
-                <button key={l.telefone} onClick={() => setAberto(l.telefone)}
-                  className="-mx-2 flex min-h-[52px] items-center gap-3 rounded-xl border-t border-linha px-2 py-2 text-left first-of-type:border-t-0 hover:bg-white/70">
+                <div key={l.telefone} className="-mx-2 flex items-center gap-1 rounded-xl border-t border-linha hover:bg-white/70">
+                <button onClick={() => setAberto(l.telefone)} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-bold">{l.nome || tel(l.telefone)}</div>
                     <div className="truncate text-xs text-apagado">{[l.cidade?.split(' - ')[0], l.valor_pago != null ? `${DOC.ficha} ${brl(l.valor_pago)}` : null].filter(Boolean).join(' · ') || tel(l.telefone)}</div>
                   </div>
                   {s && <span className={`chip shrink-0 !px-2.5 !py-1 !text-xs !font-bold ${s.cls}`}>{s.txt(l)}</span>}
                 </button>
+                {l.tipo !== 'retorno_hoje' && (
+                  <button onClick={() => resolver(l.telefone)} title="Marcar como resolvido" aria-label={`Marcar ${l.nome || tel(l.telefone)} como resolvido`}
+                    className="mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-menta-700 hover:bg-menta-100"><CircleCheck className="h-5 w-5" /></button>)}
+                </div>
               );
             })}
+            {d.atencao.length > 8 && <button className="btn-sec mt-3" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Ver todos (${d.atencao.length})`}</button>}
           </section>
 
           <section aria-label="Jornada do lead" className="cartao flex flex-col gap-3.5 p-5">

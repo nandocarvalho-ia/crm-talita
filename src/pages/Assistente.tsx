@@ -24,7 +24,8 @@ const SITUACAO: Record<string, [string, string]> = {
 };
 const titulo = (p: Proposta) => p.tipo === 'config' ? `Configuração: ${CONFIG_ROTULOS[p.alvo_campo] || p.alvo_campo}`
   : `${PARTES[p.alvo_campo] || p.alvo_campo}${p.alvo_tipo && p.alvo_tipo !== 'agente' ? ` (${TIPOS[p.alvo_tipo] || p.alvo_tipo})` : ''}`;
-const pedeSenha = (p: Proposta) => p.estrutural || p.tipo === 'config';
+// 08/12/2026: propostas da assistente são aplicadas sem senha
+const pedeSenha = (_p: Proposta) => false;
 
 function frase(r: any) {
   switch (r?.status) {

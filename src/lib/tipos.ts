@@ -18,6 +18,9 @@ export type Lead = {
   followup_pendente: string | null; tentativas_followup: number; proximo_followup: string | null;
   retorno_prometido: string | null; retorno_prometido_em: string | null; retorno_motivo: string | null;
   retomar_em: string | null; recontatos: number;
+  // acompanhamento da Dra. e pendências (033)
+  parcelas_pagas: number | null; contrato_folhas: number;
+  acompanhar: boolean; acompanhar_em: string | null; acompanhar_nota: string | null; acompanhar_desde: string | null;
   criado_em: string; atualizado_em: string;
   ultima_mensagem_em?: string | null; ultima_previa?: string | null; ultima_direcao?: string | null;
   nao_lidas?: number; movimentado_em?: string | null;
@@ -69,4 +72,6 @@ export const OPCOES: Record<string, [string, string][]> = {
 };
 /** Rótulo de um valor (ex.: rotOpcao('vendedor', 'pessoa_fisica') → "Pessoa física"). */
 export const rotOpcao = (campo: string, v?: string | null) => (v ? OPCOES[campo]?.find(([k]) => k === v)?.[1] || v : '—');
+/** Paga há 2 anos ou mais e não disse o valor: a Clara não pergunta, a Dra. confere nos documentos. */
+export const valorAConfirmar = (l: Pick<Lead, 'valor_pago' | 'parcelas_pagas'>) => l.valor_pago == null && (l.parcelas_pagas || 0) >= 24;
 export const simNao = (v?: boolean | null) => (v == null ? '—' : v ? 'Sim' : 'Não');
